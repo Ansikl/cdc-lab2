@@ -23,6 +23,7 @@ NODE_ID = os.environ["NODE_ID"]                                   # e.g. "node-a
 PEERS = [p for p in os.environ["PEERS"].split(",") if p]          # e.g. ["node-b:8000", "node-c:8000"]
 PEER_NAMES = [p.split(":")[0] for p in PEERS]                     # ["node-b", "node-c"]
 BIND = os.environ.get("BIND", "0.0.0.0")                          # only for local testing
+SOURCE = None if BIND == "0.0.0.0" else (BIND, 0)                 # local testing: send from own address
 TIMEOUT = 1.0                                                     # peer request timeout, seconds
 BATCH = 200                                                       # max messages per peer request
 
@@ -55,7 +56,8 @@ class Channel:
                 batch = self.queue[:BATCH]
             body = json.dumps({"from": NODE_ID, "messages": [{"seq": s, **m} for s, m in batch]})
             try:
-                conn = http.client.HTTPConnection(self.host, self.port, timeout=TIMEOUT)
+                conn = http.client.HTTPConnection(self.host, self.port, timeout=TIMEOUT,
+                                                  source_address=SOURCE)
                 conn.request("POST", "/internal/deliver", body, {"Content-Type": "application/json"})
                 answer = conn.getresponse()
                 acked = json.loads(answer.read())["ack"] if answer.status == 200 else 0
